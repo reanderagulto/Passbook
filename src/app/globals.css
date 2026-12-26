@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-leaf: var(--leaf);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-stamp: var(--stamp);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Planner: dot-grid notebook, ballpoint blue, highlighter yellow. */
+:root {
+  color-scheme: light;
+  --paper: #f7f8fb; --leaf: #ffffff; --ink: #1b2a4e; --ink-soft: #55617d; --rule: #d9dee8;
+  --accent: #1d47b8; --accent-ink: #ffffff; --stamp: #c8102e; --income: #2563c9; --expense: #e0662d;
+  --dots: #cdd5e4; --margin: #f3a7b5; --hl: #ffe566; --sticky: #fff4a8; --mark: #ffe566;
+}
+/* Night desk: the same notebook under a lamp. Follows the system unless the toggle picked a mode. */
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) {
+  color-scheme: dark;
+  --paper: #12172a; --leaf: #1a2033; --ink: #e6e9f2; --ink-soft: #9aa3b8; --rule: #2e3754;
+  --accent: #8fb0ff; --accent-ink: #12172a; --stamp: #ff6b7a; --income: #5b8def; --expense: #e8763a;
+  --dots: #262e48; --margin: #6b3348; --hl: rgb(255 229 102 / 0.28); --sticky: #e8d36a; --mark: #e8d36a;
+} }
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --paper: #12172a; --leaf: #1a2033; --ink: #e6e9f2; --ink-soft: #9aa3b8; --rule: #2e3754;
+  --accent: #8fb0ff; --accent-ink: #12172a; --stamp: #ff6b7a; --income: #5b8def; --expense: #e8763a;
+  --dots: #262e48; --margin: #6b3348; --hl: rgb(255 229 102 / 0.28); --sticky: #e8d36a; --mark: #e8d36a;
+}
+
+html { background: var(--paper); color: var(--ink); }
+body { background: radial-gradient(var(--dots) 1.2px, transparent 1.3px) 0 0 / 22px 22px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, .display { letter-spacing: -0.01em; }
+
+@layer components {
+  .band { color: var(--ink); }
+  .field { @apply rounded-md border border-rule bg-leaf px-3 py-2 text-ink placeholder:text-ink-soft/70 focus:border-accent focus:outline-none; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center rounded-sm bg-accent px-4 font-semibold text-accent-ink shadow-[2px_2px_0_var(--ink)] hover:brightness-110 disabled:opacity-50; }
+  .btn-quiet { @apply inline-flex min-h-8 items-center rounded px-2 text-sm text-ink-soft underline-offset-4 hover:text-stamp hover:underline; }
+  .ledger { @apply w-full border-collapse text-sm; font-variant-numeric: tabular-nums; }
+  .ledger th { @apply border-b-2 border-ink px-2 py-2 text-left font-semibold; }
+  .ledger td { @apply border-b border-rule px-2 py-2 align-middle; }
+  .num { @apply text-right whitespace-nowrap; font-variant-numeric: tabular-nums; }
+  .tab { @apply px-4 py-2 font-medium opacity-80 hover:opacity-100; }
+  .tab[aria-current] { opacity: 1; background: linear-gradient(transparent 55%, var(--hl) 55%); }
+  /* Each screen sits on a sheet of notebook paper with a margin line. */
+  .sheet {
+    margin-top: 1rem; margin-bottom: 3rem; padding-left: 2.75rem;
+    background: var(--leaf) linear-gradient(90deg, transparent 1.5rem, var(--margin) 1.5rem, var(--margin) calc(1.5rem + 2px), transparent 0);
+    border: 1px solid var(--rule); box-shadow: 5px 5px 0 -1px var(--leaf), 5px 5px 0 0 var(--rule);
+  }
+  @media (min-width: 640px) {
+    .sheet { padding-left: 5rem; background-image: linear-gradient(90deg, transparent 3rem, var(--margin) 3rem, var(--margin) calc(3rem + 2px), transparent 0); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* The toggle names the mode it switches to. */
+.light-label { display: none; }
+:root[data-mode="dark"] .light-label { display: inline; }
+:root[data-mode="dark"] .dark-label { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) .light-label { display: inline; }
+  :root:not([data-mode]) .dark-label { display: none; }
+}

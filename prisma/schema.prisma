@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  MEMBER
+}
+
+enum Kind {
+  INCOME
+  EXPENSE
+}
+
+// A household shares one budget. Users sign in with Supabase Auth; userId is auth.users.id.
+model Household {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  createdAt    DateTime      @default(now())
+  members      Member[]
+  accounts     Account[]
+  categories   Category[]
+  transactions Transaction[]
+}
+
+// userId is null until the invited email signs in for the first time.
+model Member {
+  id          String    @id @default(uuid()) @db.Uuid
+  householdId String    @db.Uuid
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  email       String
+  userId      String?   @db.Uuid
+  role        Role      @default(MEMBER)
+
+  @@unique([householdId, email])
+  @@index([userId])
+}
+
+model Account {
+  id             String        @id @default(uuid()) @db.Uuid
+  householdId    String        @db.Uuid
+  household      Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  name           String
+  openingBalance Decimal       @default(0) @db.Decimal(14, 2)
+  transactions   Transaction[]
+}
+
+model Category {
+  id          String    @id @default(uuid()) @db.Uuid
+  householdId String    @db.Uuid
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  name        String
+  kind        Kind
+  sortOrder   Int       @default(0)
+  items       Item[]
+}
+
+// A line item inside a category, e.g. "Groceries" in "Everyday". dueDay marks a recurring bill.
+model Item {
+  id           String        @id @default(uuid()) @db.Uuid
+  categoryId   String        @db.Uuid
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name         String
+  dueDay       Int?
+  sortOrder    Int           @default(0)
+  budgets      Budget[]
+  transactions Transaction[]
+}
+
+// The plan. Kept apart from transactions so actuals never overwrite it.
+model Budget {
+  id     String  @id @default(uuid()) @db.Uuid
+  itemId String  @db.Uuid
+  item   Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  year   Int
+  month  Int
+  amount Decimal @db.Decimal(14, 2)
+
+  @@unique([itemId, year, month])
+}
+
+model Transaction {
+  id          String    @id @default(uuid()) @db.Uuid
+  householdId String    @db.Uuid
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  itemId      String    @db.Uuid
+  item        Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  accountId   String?   @db.Uuid
+  account     Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  date        DateTime  @db.Date
+  amount      Decimal   @db.Decimal(14, 2)
+  note        String?
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now())
+
+  @@index([householdId, date])
+}
