@@ -5,6 +5,8 @@ import { z } from "zod";
 import { currentMember, requireHousehold } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { supabase } from "@/lib/supabase/server";
+import { readSheet } from "read-excel-file/node";
+import { parseCategorySheet } from "@/lib/category-sheet";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -179,4 +181,41 @@ export async function reorderCategories(ids: string[]) {
   if (owned !== new Set(list).size) throw new Error("Category not found.");
   await db.$transaction(list.map((id, sortOrder) => db.category.update({ where: { id }, data: { sortOrder } })));
   done();
+}
+
+// ---- Categories from a spreadsheet ----
+// Adds what the sheet has and updates due days; never deletes, so logged spending is safe.
+export async function importCategories(_: FormState, f: FormData): Promise<FormState> {
+  const { householdId } = await requireHousehold();
+  const kind = kindOf().parse(get(f, "kind"));
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Choose a spreadsheet to upload." };
+  if (file.size > 1_000_000) return { error: "That file is over 1 MB." };
+  let rows;
+  try {
+    rows = await readSheet(Buffer.from(await file.arrayBuffer()));
+  } catch {
+    return { error: "That file isn't an .xlsx spreadsheet." };
+  }
+  const parsed = parseCategorySheet(rows);
+  if ("error" in parsed) return parsed;
+
+  const existing = await db.category.findMany({ where: { householdId, kind }, include: { items: true } });
+  let order = existing.length;
+  let added = 0;
+  await db.$transaction(async (tx) => {
+    for (const c of parsed.cats) {
+      const found = existing.find((e) => e.name.toLowerCase() === c.name.toLowerCase());
+      const cat = found ?? (await tx.category.create({ data: { householdId, kind, name: c.name, sortOrder: order++ }, include: { items: true } }));
+      if (!found) added++;
+      let itemOrder = cat.items.length;
+      for (const i of c.items) {
+        const item = cat.items.find((x) => x.name.toLowerCase() === i.name.toLowerCase());
+        if (item) await tx.item.update({ where: { id: item.id }, data: { dueDay: i.dueDay } });
+        else { await tx.item.create({ data: { categoryId: cat.id, name: i.name, dueDay: i.dueDay, sortOrder: itemOrder++ } }); added++; }
+      }
+    }
+  });
+  done();
+  return { ok: added ? `Added ${added} ${added === 1 ? "category or subcategory" : "categories and subcategories"}.` : "Everything in the spreadsheet was already here; due days are updated." };
 }

@@ -1,6 +1,7 @@
 import { deleteCategory, deleteItem, saveCategory, saveItem } from "@/app/actions";
 import { requireHousehold } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { SheetTools } from "./import-form";
 import { SortableCategories } from "./sortable";
 
 const KINDS = [
@@ -79,6 +80,7 @@ export default async function CategoriesPage() {
               <input name="name" required maxLength={120} placeholder={`New category, such as ${example}`} aria-label={`New ${kind === "INCOME" ? "income" : "expense"} category`} className="field min-w-0 flex-1" />
               <button className="btn">Add category</button>
             </form>
+            <SheetTools kind={kind} />
           </section>
         );
       })}
