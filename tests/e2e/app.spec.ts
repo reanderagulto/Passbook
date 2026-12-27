@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import readExcelFile from "read-excel-file/node";
+import writeXlsxFile from "write-excel-file/node";
 
 const run = Date.now();
 const owner = `owner${run}@example.com`;
@@ -282,6 +283,47 @@ test("quick add logs income to an account and an expense on a chosen date", asyn
   await expect(page.getByTestId("tx")).toContainText("Video games");
   await page.getByRole("button", { name: "Delete Video games ₱450.00" }).click();
   await expect(page.getByText("Nothing logged for this month yet.")).toBeVisible();
+});
+
+test("categories can be set up from a spreadsheet", async ({ page }) => {
+  await signIn(page, owner);
+  await page.goto("/categories");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download expense categories (.xlsx)" }).click()]);
+  expect(file.suggestedFilename()).toBe("expense-categories.xlsx");
+  const [sheet] = await readExcelFile(await file.path());
+  expect(sheet.data[0]).toEqual(["Category", "Subcategory", "Due day"]);
+  expect(sheet.data).toContainEqual(["Fun", "YouTube", 14]);
+  expect(sheet.data).toContainEqual(["Everyday", "Groceries", null]);
+
+  const upload = async (kind: string, rows: unknown[][]) => {
+    const buffer = await writeXlsxFile(rows as never).toBuffer();
+    await page.getByLabel(`Spreadsheet of ${kind} categories`).setInputFiles({ name: "cats.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
+    await page.getByRole("button", { name: `Upload ${kind} categories` }).click();
+  };
+  await upload("expense", [["Category", "Subcategory", "Due day"], ["Fun", "YouTube", 15], [null, "Concerts", null], ["Home", "Electricity", null], [null, "Water", null]]);
+  await expect(page.getByText("Added 4 categories and subcategories.")).toBeVisible();
+  const home = cat(page, "Home");
+  await open(home);
+  await expect(home.getByLabel("Name of subcategory Water", { exact: true })).toBeVisible();
+  await open(cat(page, "Fun"));
+  await expect(cat(page, "Fun").getByLabel("Due day of YouTube", { exact: true })).toHaveValue("15");
+  await expect(cat(page, "Fun").getByLabel("Name of subcategory Concerts", { exact: true })).toBeVisible();
+
+  await upload("income", [["Name", "Amount"], ["Wages", 1]]);
+  await expect(page.getByText("The first row must be the headings Category, Subcategory, Due day.", { exact: false })).toBeVisible();
+  await upload("income", [["Category", "Subcategory", "Due day"], ["Bonus", "Year-end", null]]);
+  await expect(page.getByTestId("income-categories").locator("summary")).toContainText([/^Wages/, /^Bonus/]);
+
+  // put things back so later totals and bills are unchanged
+  await upload("expense", [["Category", "Subcategory", "Due day"], ["Fun", "YouTube", 14]]);
+  for (const name of ["Home", "Bonus"]) {
+    await open(cat(page, name));
+    await cat(page, name).getByRole("button", { name: `Delete category ${name}` }).click();
+    await expect(cat(page, name)).toHaveCount(0);
+  }
+  await open(cat(page, "Fun"));
+  await cat(page, "Fun").getByRole("button", { name: "Delete subcategory Concerts" }).click();
+  await expect(cat(page, "Fun").getByLabel("Name of subcategory Concerts", { exact: true })).toHaveCount(0);
 });
 
 test("settings: accounts and household name", async ({ page }) => {

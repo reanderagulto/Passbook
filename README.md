@@ -35,6 +35,7 @@ npm run e2e                 # browser tests for every feature (needs the local S
 - `src/lib/auth.ts`: the household access check every page and action uses
 - `src/lib/summary.ts`: the year math (forecast, net, running balance)
 - `src/app/(app)/categories/page.tsx`: add, edit and delete categories and subcategories; `sortable.tsx` drags them into order
+- `src/app/(app)/categories/import-form.tsx`, `categories/export/route.ts`, `src/lib/category-sheet.ts`: download and upload categories as spreadsheets
 - `src/app/(app)/quick-add.tsx`: header Quick add menu and income/expense modal
 - `src/app/(app)/budget/export/route.ts`, `src/app/(app)/spending/export/route.ts`: .xlsx downloads (`src/lib/xlsx.ts`)
 - `src/app/actions.ts`: all server actions, with input validation
